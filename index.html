@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>團隊工作日報系統 (雲端版)</title>
+    <style>
+        :root { --primary: #2563eb; --bg: #f3f4f6; --white: #ffffff; --text: #1f2937; --success: #10b981; --warning: #f59e0b; --gray: #9ca3af; }
+        body { font-family: 'Microsoft JhengHei', sans-serif; background: var(--bg); margin: 0; padding: 20px; color: var(--text); }
+        .container { max-width: 1280px; margin: 0 auto; }
+        
+        /* 登入介面 */
+        #login-screen { max-width: 400px; margin: 100px auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); text-align: center; }
+        #login-screen h1 { color: var(--primary); margin-top: 0; }
+        
+        /* 主應用程式區塊 (預設隱藏) */
+        #app-screen { display: none; }
+        
+        /* 頂部導航與使用者資訊 */
+        .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; background: white; padding: 15px 20px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .user-info { font-weight: bold; color: var(--primary); font-size: 16px; }
+        .header-btns button { margin-left: 10px; background: #e5e7eb; color: #374151; }
+        .header-btns button:hover { background: #d1d5db; }
+        .header-btns button.logout { background: #fee2e2; color: #991b1b; }
+
+        /* 導航 Tabs */
+        .nav-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e5e7eb; padding-bottom: 10px; }
+        .nav-btn { background: transparent; border: none; font-size: 18px; font-weight: bold; padding: 10px 20px; cursor: pointer; color: #6b7280; border-radius: 8px; transition: 0.3s; }
+        .nav-btn.active { background: var(--primary); color: white; }
+        .nav-btn:hover:not(.active) { background: #e5e7eb; }
+
+        /* 隱藏/顯示區塊 */
+        .tab-content { display: none; }
+        .tab-content.active { display: grid; grid-template-columns: 1fr 2.5fr; gap: 20px; }
+        #weekly-tab.active { display: block; max-width: 900px; margin: 0 auto; }
+
+        /* 共用卡片樣式 */
+        .card { background: var(--white); padding: 20px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        h2 { margin-top: 0; color: var(--primary); border-bottom: 2px solid #e5e7eb; padding-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        
+        /* 表單與輸入 */
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 14px; }
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #d1d5db; border-radius: 5px; box-sizing: border-box; font-size: 15px; }
+        textarea { resize: vertical; min-height: 80px; }
+        
+        /* 按鈕 */
+        .btn-group { display: flex; gap: 10px; }
+        button { border: none; padding: 8px 16px; border-radius: 5px; cursor: pointer; font-size: 14px; transition: 0.2s; }
+        button:hover { opacity: 0.9; }
+        #submitBtn { background: var(--primary); color: white; width: 100%; font-weight: bold; padding: 12px; font-size: 16px; }
+        #cancelBtn { background: #6b7280; color: white; width: 100%; display: none; } 
+        button.export { background: var(--success); color: white; font-weight: bold; }
+        button.generate { background: #7c3aed; color: white; font-weight: bold; padding: 10px 20px; font-size: 16px; }
+
+        /* 統計與表格 */
+        .filter-container { display: flex; gap: 10px; margin-bottom: 15px; background: #f9fafb; padding: 5px; border-radius: 8px; }
+        .filter-btn { flex: 1; background: transparent; color: #666; font-weight: bold; padding: 10px; border-radius: 6px; }
+        .filter-btn.active { background: var(--primary); color: white; }
+        
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+        .stat-box { background: #eff6ff; padding: 15px; border-radius: 8px; text-align: center; border: 1px solid #dbeafe; }
+        .stat-box.red { background: #fef2f2; border-color: #fee2e2; }
+        .stat-box.green { background: #f0fdf4; border-color: #dcfce7; }
+        .stat-num { font-size: 24px; font-weight: bold; margin-top: 5px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+        th { background: #f9fafb; font-weight: bold; white-space: nowrap; }
+        .status-tag { padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; display: inline-block; }
+        .status-done { background: #dcfce7; color: #166534; }
+        .status-todo { background: #fee2e2; color: #991b1b; }
+        .text-wrap { white-space: pre-wrap; word-break: break-all; max-width: 250px; }
+        
+        /* 週報編輯區 */
+        .weekly-editor { background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 8px; }
+        #weeklyOutput { font-family: monospace; line-height: 1.6; min-height: 300px; }
+
+        /* 載入中遮罩 */
+        #loadingOverlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); z-index: 9999; justify-content: center; align-items: center; font-size: 20px; font-weight: bold; color: var(--primary); }
+    </style>
+</head>
+<body>
+
+<div id="loadingOverlay">⏳ 系統處理中，請稍候...</div>
+
+<div id="login-screen">
+    <h1>📝 團隊工作日報系統</h1>
+    <div class="form-group">
+        <label>登入身分</label>
+        <select id="loginName">
+            <option value="Eddy">Eddy</option>
+            <option value="Shaders">Shaders</option>
+            <option value="Yang">Yang</option>
+            <option value="Nico">Nico</option>
+            <option value="Yueh">Yueh</option>
+            <option value="Lidia">Lidia</option>
+            <option value="Admin">Admin (管理員)</option>
+        </select>
+    </div>
+    <div class="form-group">
+        <label>專屬密碼</label>
+        <input type="password" id="loginPassword" placeholder="預設密碼為 0000" onkeypress="if(event.key==='Enter') login()">
+    </div>
+    <button id="loginBtn" onclick="login()" style="background: #2563eb; color: white; width: 100%; font-weight: bold; padding: 12px; font-size: 16px; cursor: pointer; border: none; border-radius: 5px;">登入系統</button>
+</div>
+
+<div class="container" id="app-screen">
+    
+    <div class="header-bar">
+        <div class="user-info">👤 目前登入：<span id="displayUserName"></span> (<span id="displayUserRole"></span>)</div>
+        <div class="header-btns">
+            <button onclick="promptChangePassword()">⚙️ 修改密碼</button>
+            <button class="logout" onclick="logout()">登出</button>
+        </div>
+    </div>
+
+    <div class="nav-tabs">
+        <button class="nav-btn active" onclick="switchTab('daily')">📝 個人日報</button>
+        <button class="nav-btn" id="btn-weekly-tab" onclick="switchTab('weekly')" style="display: none;">📅 週報彙整 (主管專用)</button>
+    </div>
+
+    <div id="daily-tab" class="tab-content active">
+        <div class="card">
+            <h2 id="formTitle">✍️ 新增日報</h2>
+            <form id="logForm">
+                <input type="hidden" id="editId">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                        <label>日期</label>
+                        <input type="date" id="date" required>
+                    </div>
+                    <div class="form-group">
+                        <label>填寫人員</label>
+                        <input type="text" id="reporter" readonly style="background: #f3f4f6;">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                        <label>事項類型</label>
+                        <select id="category">
+                            <option value="專案開發">專案開發</option>
+                            <option value="會議討論">會議討論</option>
+                            <option value="客戶拜訪">客戶拜訪</option>
+                            <option value="行政庶務">行政庶務</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>狀態</label>
+                        <select id="status">
+                            <option value="已完成">✅ 已完成</option>
+                            <option value="未完成">⏳ 未完成</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>工作內容</label>
+                    <textarea id="content" rows="4" placeholder="輸入詳細工作內容..." required></textarea>
+                </div>
+                <div class="form-group">
+                    <label>對象</label>
+                    <input type="text" id="target" placeholder="客戶/部門/人名">
+                </div>
+                <div class="form-group">
+                    <label>備註 (選填)</label>
+                    <textarea id="note" rows="2" placeholder="備註事項"></textarea>
+                </div>
+                <div class="btn-group">
+                    <button type="submit" id="submitBtn">💾 儲存日報至雲端</button>
+                    <button type="button" id="cancelBtn" onclick="cancelEdit()">❌ 取消</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>
+                <span>📊 雲端紀錄列表</span>
+            </h2>
+            <div class="filter-container">
+                <button class="filter-btn active" onclick="setFilter('thisWeek')" id="btn-thisWeek">本週</button>
+                <button class="filter-btn" onclick="setFilter('lastWeek')" id="btn-lastWeek">上週</button>
+                <button class="filter-btn" onclick="setFilter('all')" id="btn-all">全部</button>
+            </div>
+            <div style="text-align: center; margin-bottom: 10px; font-size: 14px; color: #666;">
+                區間：<span id="dateRangeDisplay" style="font-weight: bold; color: var(--primary);">計算中...</span>
+            </div>
+            <div class="stats-grid">
+                <div class="stat-box"><div class="stat-label">總項目</div><div class="stat-num" id="totalCount">0</div></div>
+                <div class="stat-box green"><div class="stat-label">已完成</div><div class="stat-num" id="countDone">0</div></div>
+                <div class="stat-box red"><div class="stat-label">未完成</div><div class="stat-num" id="countTodo">0</div></div>
+            </div>
+            <div style="overflow-x: auto;">
+                <table id="logTable">
+                    <thead><tr><th>日期</th><th>狀態</th><th>類型</th><th>內容</th><th>操作</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="weekly-tab" class="tab-content">
+        <div class="card">
+            <h2>🚀 週報產生器</h2>
+            <div style="background: #eff6ff; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
+                <div style="display: flex; gap: 10px; align-items: end;">
+                    <div style="flex: 1;">
+                        <label>選擇週次基準日</label>
+                        <input type="date" id="weeklyBaseDate">
+                    </div>
+                    <div style="flex: 1;">
+                         <label>過濾人員</label>
+                         <select id="weeklyReporter">
+                            <option value="All">全部</option>
+                            <option value="Eddy">Eddy</option>
+                            <option value="Shaders">Shaders</option>
+                            <option value="Yang">Yang</option>
+                            <option value="Nico">Nico</option>
+                            <option value="Yueh">Yueh</option>
+                            <option value="Lidia">Lidia</option>
+                        </select>
+                    </div>
+                    <button class="generate" onclick="generateWeeklyReport()">⚡ 生成草稿</button>
+                </div>
+            </div>
+            <div class="weekly-editor">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                    <label>📝 週報編輯區</label>
+                    <button class="export" onclick="copyWeeklyReport()">📋 複製</button>
+                </div>
+                <textarea id="weeklyOutput" placeholder="點擊上方按鈕生成內容..."></textarea>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // ⚠️ 這裡非常重要！請替換成你的 Google Apps Script 網址
+    // ==========================================
+    const API_URL = "https://script.google.com/macros/s/AKfycbza2rp6EzaHAQCmWYNKQqyPKni2B8Y8HDlDx-1QERRZQLW5leQCNXAcm_0sk8WuPPFgiw/exec"; 
+
+    // 全域變數
+    let currentUser = { name: "", role: "" };
+    let cloudLogs = []; // 從雲端抓下來的資料
+    let currentFilter = 'thisWeek'; 
+
+    // 顯示/隱藏載入中畫面
+    function showLoading(show) {
+        document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
+    }
+
+    // 發送請求到 Google Sheets 的共用函數
+    async function callAPI(action, params) {
+        showLoading(true);
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                body: JSON.stringify({ action: action, ...params })
+            });
+            const result = await response.json();
+            showLoading(false);
+            return result;
+        } catch (error) {
+            showLoading(false);
+            alert("網路錯誤或 API 連線失敗！請確認網址是否正確。");
+            return { success: false };
+        }
+    }
+
+    // --- 登入與權限管理 ---
+    async function login() {
+        const name = document.getElementById('loginName').value;
+        const password = document.getElementById('loginPassword').value;
+        if(!password) { alert('請輸入密碼！'); return; }
+
+        const res = await callAPI('login', { name: name, password: password });
+        if (res.success) {
+            // 登入成功
+            currentUser = { name: name, role: res.role };
+            document.getElementById('displayUserName').innerText = name;
+            document.getElementById('displayUserRole').innerText = res.role === 'Admin' ? '管理員' : '一般員工';
+            document.getElementById('reporter').value = name; // 自動填入名字且鎖定
+            
+            // 畫面切換
+            document.getElementById('login-screen').style.display = 'none';
+            document.getElementById('app-screen').style.display = 'block';
+
+            // 權限控制：如果是 Admin 才能看到週報 Tab
+            if (currentUser.role === 'Admin') {
+                document.getElementById('btn-weekly-tab').style.display = 'block';
+            }
+
+            // 初始化日期並抓取雲端資料
+            document.getElementById('date').valueAsDate = new Date();
+            document.getElementById('weeklyBaseDate').valueAsDate = new Date();
+            loadLogsFromCloud();
+        } else {
+            alert(res.message);
+        }
+    }
+
+    function logout() {
+        currentUser = { name: "", role: "" };
+        document.getElementById('loginPassword').value = "";
+        document.getElementById('login-screen').style.display = 'block';
+        document.getElementById('app-screen').style.display = 'none';
+        document.getElementById('btn-weekly-tab').style.display = 'none';
+        switchTab('daily');
+    }
+
+    async function promptChangePassword() {
+        const oldPw = prompt("請輸入【舊】密碼：");
+        if (!oldPw) return;
+        const newPw = prompt("請輸入【新】密碼：");
+        if (!newPw) return;
+
+        const res = await callAPI('changePassword', { name: currentUser.name, oldPassword: oldPw, newPassword: newPw });
+        if (res.success) {
+            alert("✅ 密碼修改成功！下次請使用新密碼登入。");
+        } else {
+            alert("❌ 修改失敗：" + res.message);
+        }
+    }
+
+    // --- 雲端資料獲取與渲染 ---
+    async function loadLogsFromCloud() {
+        const res = await callAPI('getLogs', { name: currentUser.name, role: currentUser.role });
+        if (res.success) {
+            cloudLogs = res.data;
+            setFilter(currentFilter); // 重新渲染畫面
+        }
+    }
+
+    // 日期計算與過濾
+    function getWeekRange(dateObj) {
+        const day = dateObj.getDay();
+        const diffToMonday = day === 0 ? 6 : day - 1; 
+        const start = new Date(dateObj);
+        start.setDate(dateObj.getDate() - diffToMonday);
+        start.setHours(0,0,0,0);
+        const end = new Date(start);
+        end.setDate(start.getDate() + 6);
+        end.setHours(23,59,59,999);
+        return { start, end };
+    }
+
+    function getFilterDates(filterType) {
+        const now = new Date();
+        if (filterType === 'thisWeek') return getWeekRange(now);
+        if (filterType === 'lastWeek') {
+            const lastWeek = new Date(now);
+            lastWeek.setDate(now.getDate() - 7);
+            return getWeekRange(lastWeek);
+        }
+        return null;
+    }
+
+    function setFilter(type) {
+        currentFilter = type;
+        document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('btn-' + type).classList.add('active');
+        const range = getFilterDates(type);
+        const display = document.getElementById('dateRangeDisplay');
+        display.innerText = range ? `${range.start.getMonth()+1}/${range.start.getDate()} ~ ${range.end.getMonth()+1}/${range.end.getDate()}` : "全部";
+        renderLogs();
+    }
+
+    function renderLogs() {
+        const tbody = document.querySelector('#logTable tbody');
+        tbody.innerHTML = '';
+        const range = getFilterDates(currentFilter);
+
+        let filteredLogs = cloudLogs.filter(log => {
+            if (!range) return true; 
+            // 由於從 Google Sheets 傳回來可能是字串或日期格式，統一轉換
+            const d = new Date(log.date); d.setHours(0,0,0,0);
+            return d.getTime() >= range.start.getTime() && d.getTime() <= range.end.getTime(); 
+        });
+
+        filteredLogs.sort((a, b) => new Date(b.date) - new Date(a.date));
+        
+        document.getElementById('totalCount').innerText = filteredLogs.length;
+        document.getElementById('countDone').innerText = filteredLogs.filter(l=>l.status==='已完成').length;
+        document.getElementById('countTodo').innerText = filteredLogs.filter(l=>l.status==='未完成').length;
+
+        filteredLogs.forEach(log => {
+            // 轉換日期顯示格式 YYYY-MM-DD
+            const d = new Date(log.date);
+            const dateStr = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,'0') + "-" + String(d.getDate()).padStart(2,'0');
+
+            const tr = document.createElement('tr');
+            const statusIcon = log.status === '未完成' ? '⏳' : '✅';
+            const statusClass = log.status === '未完成' ? 'status-todo' : 'status-done';
+            
+            // 判斷是否有權限刪改 (Admin可改全部，User只能改自己的)
+            let actionBtns = "";
+            if (currentUser.role === 'Admin' || log.reporter === currentUser.name) {
+                actionBtns = `
+                    <button onclick="editLog('${log.id}')" style="background:#f59e0b;color:white;padding:4px 8px;font-size:12px">改</button>
+                    <button onclick="deleteLog('${log.id}')" style="background:#ef4444;color:white;padding:4px 8px;font-size:12px">刪</button>
+                `;
+            }
+
+            tr.innerHTML = `
+                <td>${dateStr}<br><span style="font-size:12px;color:#666">${log.reporter||'-'}</span></td>
+                <td><span class="status-tag ${statusClass}">${statusIcon} ${log.status}</span></td>
+                <td>${log.category}</td>
+                <td class="text-wrap">${log.content}</td>
+                <td>${actionBtns}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    // --- 資料寫入與刪除 (串接雲端) ---
+    document.getElementById('logForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const editId = document.getElementById('editId').value;
+        const formData = {
+            id: editId || "",
+            date: document.getElementById('date').value,
+            reporter: document.getElementById('reporter').value,
+            category: document.getElementById('category').value,
+            status: document.getElementById('status').value,
+            content: document.getElementById('content').value,
+            target: document.getElementById('target').value,
+            note: document.getElementById('note').value
+        };
+
+        const res = await callAPI('saveLog', { logData: formData });
+        if (res.success) {
+            cancelEdit();
+            loadLogsFromCloud(); // 儲存完重新從雲端抓最新資料
+        } else {
+            alert("存檔失敗！");
+        }
+    });
+
+    function editLog(id) {
+        // id 可能是字串，確保比對正確
+        const log = cloudLogs.find(l => l.id.toString() === id.toString());
+        if(!log) return;
+        
+        const d = new Date(log.date);
+        const dateStr = d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,'0') + "-" + String(d.getDate()).padStart(2,'0');
+
+        document.getElementById('editId').value = log.id;
+        document.getElementById('date').value = dateStr;
+        document.getElementById('reporter').value = log.reporter;
+        document.getElementById('category').value = log.category;
+        document.getElementById('status').value = log.status;
+        document.getElementById('content').value = log.content;
+        document.getElementById('target').value = log.target;
+        document.getElementById('note').value = log.note;
+        
+        document.getElementById('submitBtn').innerText = "🔄 更新至雲端";
+        document.getElementById('cancelBtn').style.display = "inline-block";
+        window.scrollTo({top:0, behavior:'smooth'});
+    }
+
+    function cancelEdit() {
+        document.getElementById('editId').value = "";
+        document.getElementById('submitBtn').innerText = "💾 儲存日報至雲端";
+        document.getElementById('cancelBtn').style.display = "none";
+        document.getElementById('logForm').reset();
+        document.getElementById('date').valueAsDate = new Date();
+        document.getElementById('reporter').value = currentUser.name; // 保持鎖定為本人
+    }
+
+    async function deleteLog(id) {
+        if(confirm('確定要從雲端刪除這筆紀錄嗎？')) {
+            const res = await callAPI('deleteLog', { id: id });
+            if (res.success) {
+                loadLogsFromCloud();
+            } else {
+                alert("刪除失敗！");
+            }
+        }
+    }
+
+    // --- Tab 切換 ---
+    function switchTab(tabName) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById(tabName + '-tab').classList.add('active');
+        
+        if(tabName === 'daily') {
+            document.querySelectorAll('.nav-btn')[0].classList.add('active');
+        } else {
+            document.getElementById('btn-weekly-tab').classList.add('active');
+        }
+    }
+
+    // --- 週報產生器 (主管專用) ---
+    function generateWeeklyReport() {
+        const baseDate = document.getElementById('weeklyBaseDate').valueAsDate;
+        const targetReporter = document.getElementById('weeklyReporter').value;
+        if (!baseDate) { alert('請選擇日期'); return; }
+        
+        const range = getWeekRange(baseDate);
+        
+        let weeklyLogs = cloudLogs.filter(log => {
+            const logDate = new Date(log.date);
+            logDate.setHours(0,0,0,0);
+            const inRange = logDate.getTime() >= range.start.getTime() && logDate.getTime() <= range.end.getTime();
+            const isPerson = targetReporter === 'All' ? true : log.reporter === targetReporter;
+            return inRange && isPerson;
+        });
+
+        if (weeklyLogs.length === 0) {
+            document.getElementById('weeklyOutput').value = "⚠️ 該區間/人員沒有日報資料。";
+            return;
+        }
+
+        const categories = {};
+        weeklyLogs.forEach(log => {
+            if (!categories[log.category]) categories[log.category] = [];
+            categories[log.category].push(log);
+        });
+
+        let reportText = `【週報彙整】\n`;
+        reportText += `期間：${range.start.getMonth()+1}/${range.start.getDate()} ~ ${range.end.getMonth()+1}/${range.end.getDate()}\n`;
+        reportText += `人員：${targetReporter === 'All' ? '全體團隊' : targetReporter}\n`;
+        reportText += `----------------------------------------\n\n`;
+
+        for (const [cat, items] of Object.entries(categories)) {
+            reportText += `📌 ${cat}：\n`;
+            items.forEach(item => {
+                const statusMark = item.status === '已完成' ? '' : '(進行中)';
+                const targetStr = item.target ? `[${item.target}] ` : '';
+                reportText += `   • ${statusMark} ${targetStr}${item.content}\n`;
+            });
+            reportText += `\n`;
+        }
+        document.getElementById('weeklyOutput').value = reportText;
+    }
+
+    function copyWeeklyReport() {
+        const copyText = document.getElementById("weeklyOutput");
+        copyText.select();
+        copyText.setSelectionRange(0, 99999);
+        navigator.clipboard.writeText(copyText.value).then(() => {
+            alert("✅ 已複製！可以貼給團隊了。");
+        });
+    }
+</script>
+</body>
+</html>
